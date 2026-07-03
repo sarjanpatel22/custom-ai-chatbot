@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Northern Threads Co. — AI Assistant</title>
+<style>
+  :root { --brand:#1f7a5a; --brand-dark:#155e45; --bg:#f4f6f8; --bubble:#eef1f4; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+         background:linear-gradient(135deg,#0f2027,#203a43,#2c5364); min-height:100vh;
+         display:flex; align-items:center; justify-content:center; padding:24px; }
+  .widget { width:100%; max-width:420px; height:640px; background:#fff; border-radius:20px;
+            box-shadow:0 24px 60px rgba(0,0,0,.4); display:flex; flex-direction:column;
+            overflow:hidden; }
+  .header { background:var(--brand); color:#fff; padding:18px 20px; display:flex; align-items:center;
+            gap:12px; }
+  .avatar { width:42px; height:42px; border-radius:50%; background:#fff; color:var(--brand);
+            display:flex; align-items:center; justify-content:center; font-weight:700; font-size:18px; }
+  .header h1 { font-size:16px; margin:0; }
+  .header .status { font-size:12px; opacity:.85; display:flex; align-items:center; gap:6px; }
+  .dot { width:8px; height:8px; border-radius:50%; background:#7CFFB2; }
+  .msgs { flex:1; overflow-y:auto; padding:18px; background:var(--bg); }
+  .row { display:flex; margin-bottom:12px; }
+  .row.user { justify-content:flex-end; }
+  .bubble { max-width:80%; padding:11px 14px; border-radius:16px; font-size:14.5px; line-height:1.45;
+            white-space:pre-wrap; }
+  .bot .bubble { background:var(--bubble); color:#1c2b33; border-bottom-left-radius:4px; }
+  .user .bubble { background:var(--brand); color:#fff; border-bottom-right-radius:4px; }
+  .chips { padding:0 18px 10px; display:flex; flex-wrap:wrap; gap:8px; background:var(--bg); }
+  .chip { border:1px solid #d5dde2; background:#fff; color:var(--brand-dark); border-radius:16px;
+          padding:7px 12px; font-size:12.5px; cursor:pointer; transition:.15s; }
+  .chip:hover { background:var(--brand); color:#fff; border-color:var(--brand); }
+  .input { display:flex; padding:12px; border-top:1px solid #e6eaed; gap:8px; background:#fff; }
+  .input input { flex:1; border:1px solid #d5dde2; border-radius:24px; padding:12px 16px;
+                 font-size:14.5px; outline:none; }
+  .input input:focus { border-color:var(--brand); }
+  .input button { background:var(--brand); color:#fff; border:none; border-radius:50%; width:44px;
+                  height:44px; font-size:18px; cursor:pointer; flex:none; }
+  .input button:disabled { opacity:.5; cursor:default; }
+  .typing .bubble { color:#7a8a92; }
+  .powered { text-align:center; font-size:11px; color:#9aa7ae; padding:6px; background:#fff; }
+</style>
+</head>
+<body>
+  <div class="widget">
+    <div class="header">
+      <div class="avatar">NT</div>
+      <div>
+        <h1>Northern Threads Co.</h1>
+        <div class="status"><span class="dot"></span> AI Assistant · online</div>
+      </div>
+    </div>
+    <div class="msgs" id="msgs"></div>
+    <div class="chips" id="chips"></div>
+    <div class="input">
+      <input id="in" placeholder="Ask about shipping, returns, sizing…" autocomplete="off" autofocus>
+      <button id="send">➤</button>
+    </div>
+    <div class="powered">⚡ Custom AI assistant · trained on your business data</div>
+  </div>
+
+<script>
+  const msgs = document.getElementById('msgs');
+  const input = document.getElementById('in');
+  const sendBtn = document.getElementById('send');
+  const chipsBox = document.getElementById('chips');
+  let history = [];
+
+  const STARTERS = ["Do you ship to the US?", "What's your return policy?",
+                    "Is there a discount code?", "How does sizing run?"];
+
+  function bubble(role, text, typing) {
+    const row = document.createElement('div');
+    row.className = 'row ' + (role === 'user' ? 'user' : 'bot') + (typing ? ' typing' : '');
+    row.innerHTML = '<div class="bubble">' + text + '</div>';
+    msgs.appendChild(row); msgs.scrollTop = msgs.scrollHeight;
+    return row;
+  }
+  function chips() {
+    chipsBox.innerHTML = '';
+    STARTERS.forEach(q => {
+      const c = document.createElement('div'); c.className = 'chip'; c.textContent = q;
+      c.onclick = () => { input.value = q; send(); };
+      chipsBox.appendChild(c);
+    });
+  }
+  async function send() {
+    const text = input.value.trim(); if (!text) return;
+    input.value = ''; chipsBox.innerHTML = '';
+    bubble('user', text); history.push({ role: 'user', content: text });
+    sendBtn.disabled = true;
+    const t = bubble('bot', '● ● ●', true);
+    try {
+      const res = await fetch('/chat', { method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: history }) });
+      const data = await res.json();
+      t.querySelector('.bubble').textContent = data.reply;
+      t.classList.remove('typing');
+      history.push({ role: 'assistant', content: data.reply });
+    } catch (e) {
+      t.querySelector('.bubble').textContent = 'Sorry, connection error.';
+    }
+    sendBtn.disabled = false; input.focus();
+  }
+  sendBtn.onclick = send;
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
+  bubble('bot', "Hi! 👋 I'm the Northern Threads assistant. Ask me anything about shipping, "
+              + "returns, sizing, or discounts.");
+  chips();
+  input.focus();
+</script>
+</body>
+</html>
